@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel - Doceria</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="admin-body">
+  <main id="authView" class="auth-view">
+    <section class="auth-card">
+      <a class="brand" href="/"><span class="brand-mark">D</span><span data-site-name>Doceria</span></a>
+      <div class="auth-heading">
+        <p class="eyebrow" id="authEyebrow">Painel administrativo</p>
+        <h1 id="authTitle">Entrar</h1>
+      </div>
+      <form id="authForm" class="form-grid">
+        <label>Email<input id="email" name="email" type="email" autocomplete="email" required></label>
+        <label>Senha<input id="password" name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+        <p id="authError" class="form-error" role="alert"></p>
+        <button class="primary-button" type="submit" id="authSubmit">Entrar</button>
+      </form>
+    </section>
+  </main>
+
+  <main id="panelView" class="panel" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">D</span><span data-site-name>Doceria</span></a>
+      <nav class="sidebar-actions">
+        <a class="sidebar-link" href="/">Página inicial</a>
+        <button id="logoutButton" class="text-button">Sair</button>
+      </nav>
+    </aside>
+
+    <section class="panel-content">
+      <section class="settings-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Identidade da loja</p>
+            <h2>Configurações</h2>
+          </div>
+        </div>
+        <form id="configForm" class="settings-form">
+          <label>Nome do site<input id="siteName" maxlength="100" required></label>
+          <label>WhatsApp com DDD<input id="whatsappNumber" type="tel" placeholder="5511999999999" required></label>
+          <div class="settings-submit">
+            <p id="configMessage" class="form-error" role="status"></p>
+            <button class="primary-button" type="submit">Salvar configurações</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="sales-section" aria-labelledby="salesHeading">
+        <div class="sales-heading">
+          <div>
+            <p class="eyebrow">Acompanhamento</p>
+            <h2 id="salesHeading">Vendas</h2>
+          </div>
+          <button id="clearSalesButton" class="row-action-button danger-button" type="button">Excluir dados de vendas</button>
+        </div>
+        <div class="sales-summary">
+          <div class="sales-metric"><span>Pedidos registrados</span><strong id="salesOrderCount">0</strong></div>
+          <div class="sales-metric"><span>Valor registrado</span><strong id="salesRevenue">R$ 0,00</strong></div>
+        </div>
+        <div class="sales-chart-section">
+          <h3>Valor por dia · últimos 7 dias</h3>
+          <div id="salesChart" class="sales-chart" role="img" aria-label="Gráfico de vendas dos últimos sete dias"></div>
+        </div>
+        <div class="sales-history">
+          <h3>Pedidos recentes</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Data</th><th>Produtos</th><th>Total</th></tr></thead>
+              <tbody id="salesTable"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="salesMessage" class="form-error" role="status"></p>
+      </section>
+
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Catálogo</p>
+          <h1>Produtos</h1>
+        </div>
+        <div class="product-heading-actions">
+          <span id="adminProductCount" class="product-count">0 produtos</span>
+          <button id="newProductButton" class="primary-button" type="button">Novo produto</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Produto</th><th>Preço</th><th>Ações</th></tr></thead>
+          <tbody id="productTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="productDialog">
+    <form id="productForm" method="dialog" class="form-grid">
+      <div class="dialog-heading">
+        <h2 id="dialogTitle">Novo produto</h2>
+        <button class="icon-button" id="closeDialog" type="button" aria-label="Fechar">×</button>
+      </div>
+      <input id="productId" type="hidden">
+      <label>Nome<input id="productName" required></label>
+      <label>URL da foto<input id="productPhoto" type="url" required></label>
+      <label>Preço<input id="productPrice" type="number" min="0" step="0.01" required></label>
+      <p id="productError" class="form-error" role="alert"></p>
+      <button class="primary-button" type="submit">Salvar produto</button>
+    </form>
+  </dialog>
+
+  <script src="/admin.js" type="module"></script>
+</body>
+</html>

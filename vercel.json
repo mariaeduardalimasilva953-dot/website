@@ -1,0 +1,17 @@
+{
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    }
+  ],
+  "functions": {
+    "api/[...path].js": {
+      "includeFiles": "public/**"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doceria</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Pagina inicial">
+      <span class="brand-mark">D</span>
+      <span data-site-name>Doceria</span>
+    </a>
+    <nav class="header-actions">
+      <a class="header-link" href="#catalogo">Ver doces</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Feitos para adoçar</p>
+        <h1>Doces artesanais para qualquer ocasião</h1>
+        <p>Escolha seu favorito e fale conosco pelo WhatsApp.</p>
+        <a class="primary-button" href="#catalogo">Escolher doce</a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="sweet sweet-one"></div>
+        <div class="sweet sweet-two"></div>
+        <div class="sweet sweet-three"></div>
+      </div>
+    </section>
+
+    <section class="catalog-section" id="catalogo">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Cardápio</p>
+          <h2>Nossos doces</h2>
+        </div>
+        <span id="productCount" class="product-count"></span>
+      </div>
+      <div id="productGrid" class="product-grid" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span data-site-name>Doceria</span>
+    <a class="admin-access" href="/admin">Acesso administrativo</a>
+  </footer>
+
+  <button id="cartButton" class="cart-trigger" type="button" aria-label="Abrir sacola" aria-controls="cartDialog" aria-expanded="false">
+    <span>Sacola</span><span id="cartCount" class="cart-count">0</span>
+  </button>
+
+  <dialog id="cartDialog" class="cart-dialog">
+    <div class="cart-heading">
+      <div>
+        <p class="eyebrow">Seu pedido</p>
+        <h2>Sacola</h2>
+      </div>
+      <button id="closeCart" class="icon-button" type="button" aria-label="Fechar sacola">×</button>
+    </div>
+    <div id="cartItems" class="cart-items"></div>
+    <div class="cart-footer">
+      <div class="cart-total"><span>Total</span><strong id="cartTotal">R$ 0,00</strong></div>
+      <a id="checkoutButton" class="whatsapp-button checkout-button" href="#">Enviar pedido pelo WhatsApp</a>
+      <p id="cartNotice" class="cart-notice" role="status"></p>
+    </div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
