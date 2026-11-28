@@ -14,6 +14,7 @@ async function ensureInitialized() {
   await migrationPromise;
 }
 
+
 export default async function handler(request, response) {
   try {
     await ensureInitialized();
