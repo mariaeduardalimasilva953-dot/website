@@ -14,6 +14,19 @@ const port = Number(process.env.PORT) || 3000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.join(__dirname, "..", "public");
 
+let migrationPromise;
+
+async function ensureDatabaseInitialized() {
+  if (!migrationPromise) {
+    migrationPromise = migrate().catch((error) => {
+      migrationPromise = null;
+      throw error;
+    });
+  }
+
+  await migrationPromise;
+}
+
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
@@ -22,6 +35,17 @@ app.use(express.static(publicDirectory));
 
 app.get(["/health", "/api/health"], (_request, response) => {
   response.json({ status: "ok" });
+});
+
+// Initialize the database once per warm function instance before API routes.
+app.use("/api", async (_request, _response, next) => {
+  try {
+    await ensureDatabaseInitialized();
+    next();
+  } catch (error) {
+    console.error("Database initialization failed:", error);
+    next(error);
+  }
 });
 
 app.use(authRouter);
