@@ -38,7 +38,7 @@ function validateProductPayload(body) {
 
 function supabaseUrlForValidation() {
   try {
-    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+    return new URL(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
   } catch {
     return "";
   }
@@ -51,9 +51,10 @@ productsRouter.post("/api/admin/product-upload", requireAdmin, async (request, r
 
     if (!match) return response.status(400).json({ error: "Formato de imagem inválido" });
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseKey) {
       return response.status(500).json({ error: "Configuração do Supabase não encontrada" });
@@ -200,7 +201,7 @@ productsRouter.put("/api/admin/products/:id", requireAdmin, async (request, resp
 });
 
 async function deleteSupabaseProductImage(photoUrl) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !supabaseKey || !photoUrl) return;
 
