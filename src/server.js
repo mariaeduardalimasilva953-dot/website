@@ -8,6 +8,7 @@ import { attachUser, authRouter } from "./routes/auth.js";
 import { configRouter } from "./routes/config.js";
 import { productsRouter } from "./routes/products.js";
 import { salesRouter } from "./routes/sales.js";
+import { uploadsRouter } from "./routes/uploads.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -52,6 +53,7 @@ app.use(authRouter);
 app.use(configRouter);
 app.use(productsRouter);
 app.use(salesRouter);
+app.use(uploadsRouter);
 
 app.get("/admin", (_request, response) => {
   response.sendFile(path.join(publicDirectory, "admin.html"));
