@@ -110,7 +110,7 @@ async function loadProducts() {
     document.querySelector("#adminProductCount").textContent = `${products.length} ${products.length === 1 ? "produto" : "produtos"}`;
     document.querySelector("#productTable").innerHTML = products.map((product) => `
       <tr>
-        <td><div class="product-cell"><img src="${escapeHtml(product.photo_url)}" alt=""><strong>${escapeHtml(product.name)}</strong></div></td>
+        <td><div class="product-cell"><img src="${escapeImageUrl(product.photo_url)}" alt=""><strong>${escapeHtml(product.name)}</strong></div></td>
         <td>${formatPrice(Number(product.price))}</td>
         <td><div class="row-actions">
           <button class="row-action-button" type="button" data-edit="${product.id}">Editar</button>
@@ -210,6 +210,15 @@ function formatPrice(price) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(price);
 }
 
+function escapeImageUrl(value) {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === "https:" ? escapeHtml(url.href) : "";
+  } catch {
+    return "";
+  }
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>'"]/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
@@ -219,9 +228,43 @@ function escapeHtml(value) {
 document.querySelector("#newProductButton").addEventListener("click", () => {
   productForm.reset();
   document.querySelector("#productId").value = "";
+  document.querySelector("#productPhotoUrl").value = "";
+  document.querySelector("#productPhotoFile").required = true;
+  document.querySelector("#productPhotoPreview").hidden = true;
   document.querySelector("#dialogTitle").textContent = "Novo produto";
   document.querySelector("#productError").textContent = "";
   dialog.showModal();
+});
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem"));
+    reader.readAsDataURL(file);
+  });
+}
+
+document.querySelector("#productPhotoFile").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  const error = document.querySelector("#productError");
+  if (!file) return;
+
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    event.target.value = "";
+    error.textContent = "Selecione uma imagem PNG, JPG ou WebP";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    event.target.value = "";
+    error.textContent = "A imagem deve ter no máximo 5 MB";
+    return;
+  }
+
+  error.textContent = "";
+  const preview = document.querySelector("#productPhotoPreview");
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
 });
 
 document.querySelector("#closeDialog").addEventListener("click", () => dialog.close());
@@ -229,13 +272,32 @@ document.querySelector("#closeDialog").addEventListener("click", () => dialog.cl
 productForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const id = document.querySelector("#productId").value;
-  const payload = {
-    name: document.querySelector("#productName").value,
-    photoUrl: document.querySelector("#productPhoto").value,
-    price: document.querySelector("#productPrice").value
-  };
+  const photoFile = document.querySelector("#productPhotoFile").files[0];
+
+  const submitButton = productForm.querySelector('button[type="submit"]');
 
   try {
+    submitButton.disabled = true;
+    submitButton.textContent = photoFile ? "Enviando foto..." : "Salvando produto...";
+    let photoUrl = document.querySelector("#productPhotoUrl").value;
+
+    if (photoFile) {
+      const dataUrl = await fileToBase64(photoFile);
+      const upload = await api("/api/admin/product-upload", {
+        method: "POST",
+        body: JSON.stringify({ fileName: photoFile.name, dataUrl })
+      });
+      photoUrl = upload.url;
+    }
+
+    if (!photoUrl) throw new Error("Selecione uma foto do produto");
+
+    const payload = {
+      name: document.querySelector("#productName").value,
+      photoUrl,
+      price: document.querySelector("#productPrice").value
+    };
+
     await api(id ? `/api/admin/products/${id}` : "/api/admin/products", {
       method: id ? "PUT" : "POST",
       body: JSON.stringify(payload)
@@ -244,6 +306,9 @@ productForm.addEventListener("submit", async (event) => {
     loadProducts();
   } catch (error) {
     document.querySelector("#productError").textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Salvar produto";
   }
 });
 
@@ -257,7 +322,12 @@ document.querySelector("#productTable").addEventListener("click", async (event) 
       const product = await api(`/api/products/${id}`);
       document.querySelector("#productId").value = product.id;
       document.querySelector("#productName").value = product.name;
-      document.querySelector("#productPhoto").value = product.photo_url;
+      document.querySelector("#productPhotoUrl").value = product.photo_url;
+      document.querySelector("#productPhotoFile").required = false;
+      document.querySelector("#productPhotoFile").value = "";
+      const preview = document.querySelector("#productPhotoPreview");
+      preview.src = product.photo_url;
+      preview.hidden = false;
       document.querySelector("#productPrice").value = product.price;
       document.querySelector("#dialogTitle").textContent = "Editar produto";
       document.querySelector("#productError").textContent = "";

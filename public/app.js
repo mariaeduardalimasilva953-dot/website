@@ -12,7 +12,7 @@ try {
   const savedCart = JSON.parse(localStorage.getItem("sweet-shop-cart") || "[]");
   for (const [id, quantity] of savedCart) {
     if (Number.isInteger(Number(id)) && Number.isInteger(quantity) && quantity > 0) {
-      cart.set(Number(id), quantity);
+      cart.set(Number(id), Math.min(quantity, 99));
     }
   }
 } catch {
@@ -157,7 +157,8 @@ grid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-add]");
   if (!button) return;
   const id = Number(button.dataset.add);
-  cart.set(id, (cart.get(id) || 0) + 1);
+  const nextQuantity = Math.min((cart.get(id) || 0) + 1, 99);
+  cart.set(id, nextQuantity);
   saveCart();
   updateProductCardQuantity(button.closest(".product-card"));
   updateCart(catalogProducts);
@@ -182,7 +183,7 @@ cartItems.addEventListener("click", (event) => {
 
   const id = Number(button.dataset[increase ? "increase" : "decrease"]);
   const quantity = cart.get(id) || 0;
-  if (increase) cart.set(id, quantity + 1);
+  if (increase) cart.set(id, Math.min(quantity + 1, 99));
   else if (quantity <= 1) cart.delete(id);
   else cart.set(id, quantity - 1);
 

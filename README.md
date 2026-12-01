@@ -12,6 +12,9 @@ Defina no `.env`:
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 - `JWT_SECRET`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (recomendado para uploads pelo servidor)
 - `SITE_NAME` (opcional, usado como nome inicial)
 - `WHATSAPP_NUMBER` (opcional, DDD e número, somente dígitos; valor inicial; o código 55 é adicionado para números brasileiros)
 

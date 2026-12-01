@@ -15,7 +15,29 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.join(__dirname, "..", "public");
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "1mb" }));
+app.use((request, response, next) => {
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("X-Frame-Options", "DENY");
+  response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  response.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://*.supabase.co blob: data:; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'");
+
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && request.path.startsWith("/api/")) {
+    const origin = request.headers.origin;
+    if (origin) {
+      try {
+        if (new URL(origin).host !== request.headers.host) {
+          return response.status(403).json({ error: "Cross-origin request rejected" });
+        }
+      } catch {
+        return response.status(403).json({ error: "Invalid request origin" });
+      }
+    }
+  }
+  next();
+});
+app.use(express.json({ limit: "8mb" }));
 app.use(cookieParser());
 app.use(attachUser);
 app.use(express.static(publicDirectory));
@@ -42,6 +64,12 @@ app.use((request, response) => {
 });
 
 app.use((error, _request, response, _next) => {
+  if (error?.type === "entity.too.large") {
+    return response.status(413).json({ error: "Request body too large" });
+  }
+  if (error instanceof SyntaxError && "body" in error) {
+    return response.status(400).json({ error: "Invalid JSON body" });
+  }
   console.error(error);
   response.status(500).json({ error: "Internal server error" });
 });

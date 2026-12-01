@@ -12,12 +12,21 @@ if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
 
 const jwtSecret = process.env.JWT_SECRET || randomBytes(32).toString("hex");
 const cookieName = "admin_session";
+const loginAttempts = new Map();
+
+function isRateLimited(key, limit = 10, windowMs = 10 * 60 * 1000) {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > limit;
+}
 
 export function attachUser(request, _response, next) {
-  const cookie = request.cookies?.[cookieName];
-  const header = request.headers.authorization;
-  const bearer = header?.startsWith("Bearer ") ? header.slice(7) : null;
-  const token = cookie || bearer;
+  const token = request.cookies?.[cookieName];
 
   if (!token) {
     request.user = null;
@@ -56,6 +65,9 @@ authRouter.get("/api/auth/status", async (_request, response, next) => {
 });
 
 authRouter.post("/api/auth/setup", async (request, response, next) => {
+  if (isRateLimited(`setup:${request.ip}`, 5, 30 * 60 * 1000)) {
+    return response.status(429).json({ error: "Muitas tentativas. Aguarde antes de tentar novamente." });
+  }
   try {
     const existing = await first("SELECT COUNT(*) AS count FROM users");
     if (Number(existing?.count || 0) > 0) {
@@ -63,7 +75,7 @@ authRouter.post("/api/auth/setup", async (request, response, next) => {
     }
 
     const { email, password } = request.body;
-    if (!email?.trim() || !password || password.length < 8) {
+    if (!email?.trim() || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length < 8 || password.length > 128) {
       return response.status(400).json({ error: "Use a valid email and a password with at least 8 characters" });
     }
 
@@ -82,9 +94,13 @@ authRouter.post("/api/auth/setup", async (request, response, next) => {
 });
 
 authRouter.post("/api/auth/login", async (request, response, next) => {
+  const key = `${request.ip}:${String(request.body?.email || "").toLowerCase()}`;
+  if (isRateLimited(key, 10)) {
+    return response.status(429).json({ error: "Muitas tentativas. Aguarde alguns minutos." });
+  }
   try {
     const { email, password } = request.body;
-    if (!email?.trim() || !password) {
+    if (!email?.trim() || email.length > 254 || !password || password.length > 128) {
       return response.status(400).json({ error: "Email and password are required" });
     }
 
@@ -101,6 +117,6 @@ authRouter.post("/api/auth/login", async (request, response, next) => {
 });
 
 authRouter.post("/api/auth/logout", (_request, response) => {
-  response.clearCookie(cookieName);
+  response.clearCookie(cookieName, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   response.status(204).end();
 });
