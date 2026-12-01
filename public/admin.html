@@ -99,14 +99,20 @@
   </main>
 
   <dialog id="productDialog">
-    <form id="productForm" method="dialog" class="form-grid">
+    <form id="productForm" class="form-grid">
       <div class="dialog-heading">
         <h2 id="dialogTitle">Novo produto</h2>
         <button class="icon-button" id="closeDialog" type="button" aria-label="Fechar">×</button>
       </div>
       <input id="productId" type="hidden">
-      <label>Nome<input id="productName" required></label>
-      <label>URL da foto<input id="productPhoto" type="url" required></label>
+      <input id="productPhoto" type="hidden">
+      <label>Nome<input id="productName" required maxlength="120"></label>
+      <label>Foto do produto
+        <input id="productFile" type="file" accept="image/jpeg,image/png,image/webp">
+        <small>JPG, PNG ou WebP · até 8 MB</small>
+      </label>
+      <img id="productPreview" alt="Prévia da foto do produto" hidden style="max-width:180px;max-height:180px;object-fit:contain;border-radius:12px">
+      <p id="uploadMessage" class="form-error" role="status"></p>
       <label>Preço<input id="productPrice" type="number" min="0" step="0.01" required></label>
       <p id="productError" class="form-error" role="alert"></p>
       <button class="primary-button" type="submit">Salvar produto</button>
