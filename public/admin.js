@@ -216,9 +216,37 @@ function escapeHtml(value) {
   })[character]);
 }
 
+const productFile = document.querySelector("#productFile");
+const productPhoto = document.querySelector("#productPhoto");
+const productPreview = document.querySelector("#productPreview");
+const uploadMessage = document.querySelector("#uploadMessage");
+
+productFile.addEventListener("change", () => {
+  const file = productFile.files[0];
+  uploadMessage.textContent = "";
+  if (!file) {
+    productPreview.hidden = !productPhoto.value;
+    if (productPhoto.value) productPreview.src = productPhoto.value;
+    return;
+  }
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    productFile.value = "";
+    uploadMessage.textContent = "Escolha JPG, PNG ou WebP com até 8 MB.";
+    return;
+  }
+
+  productPreview.src = URL.createObjectURL(file);
+  productPreview.hidden = false;
+});
+
 document.querySelector("#newProductButton").addEventListener("click", () => {
   productForm.reset();
   document.querySelector("#productId").value = "";
+  productPhoto.value = "";
+  productPreview.removeAttribute("src");
+  productPreview.hidden = true;
+  uploadMessage.textContent = "";
   document.querySelector("#dialogTitle").textContent = "Novo produto";
   document.querySelector("#productError").textContent = "";
   dialog.showModal();
@@ -229,13 +257,34 @@ document.querySelector("#closeDialog").addEventListener("click", () => dialog.cl
 productForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const id = document.querySelector("#productId").value;
-  const payload = {
-    name: document.querySelector("#productName").value,
-    photoUrl: document.querySelector("#productPhoto").value,
-    price: document.querySelector("#productPrice").value
-  };
+  const errorMessage = document.querySelector("#productError");
+  errorMessage.textContent = "";
+  uploadMessage.textContent = "";
 
   try {
+    let photoUrl = productPhoto.value;
+    const file = productFile.files[0];
+
+    if (file) {
+      uploadMessage.textContent = "Enviando imagem...";
+      const uploadResponse = await fetch("/api/admin/uploads", {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file
+      });
+      const uploadResult = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok) throw new Error(uploadResult.error || "Não foi possível enviar a imagem.");
+      photoUrl = uploadResult.photoUrl;
+    }
+
+    if (!photoUrl) throw new Error("Selecione uma foto para o produto.");
+
+    const payload = {
+      name: document.querySelector("#productName").value,
+      photoUrl,
+      price: document.querySelector("#productPrice").value
+    };
+
     await api(id ? `/api/admin/products/${id}` : "/api/admin/products", {
       method: id ? "PUT" : "POST",
       body: JSON.stringify(payload)
@@ -243,7 +292,8 @@ productForm.addEventListener("submit", async (event) => {
     dialog.close();
     loadProducts();
   } catch (error) {
-    document.querySelector("#productError").textContent = error.message;
+    errorMessage.textContent = error.message;
+    uploadMessage.textContent = "";
   }
 });
 
@@ -257,7 +307,11 @@ document.querySelector("#productTable").addEventListener("click", async (event) 
       const product = await api(`/api/products/${id}`);
       document.querySelector("#productId").value = product.id;
       document.querySelector("#productName").value = product.name;
-      document.querySelector("#productPhoto").value = product.photo_url;
+      productPhoto.value = product.photo_url;
+      productFile.value = "";
+      productPreview.src = product.photo_url;
+      productPreview.hidden = false;
+      uploadMessage.textContent = "";
       document.querySelector("#productPrice").value = product.price;
       document.querySelector("#dialogTitle").textContent = "Editar produto";
       document.querySelector("#productError").textContent = "";
