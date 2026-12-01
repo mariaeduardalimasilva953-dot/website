@@ -50,8 +50,16 @@ async function ensurePublicBucket(baseUrl, serviceRoleKey) {
       const headers = storageHeaders(serviceRoleKey);
       const bucketUrl = `${baseUrl}/storage/v1/bucket/${BUCKET_NAME}`;
       let response = await fetch(bucketUrl, { headers });
+      let bucket = response.ok ? await response.json().catch(() => ({})) : null;
+      let missingBucket = response.status === 404;
 
-      if (response.status === 404) {
+      if (!response.ok && response.status === 400) {
+        const detail = await response.clone().text().catch(() => "");
+        missingBucket = detail.includes("NoSuchBucket") || detail.includes("Bucket not found");
+      }
+
+      // Supabase Storage may return HTTP 400 (not 404) for a missing bucket.
+      if (missingBucket) {
         response = await fetch(`${baseUrl}/storage/v1/bucket`, {
           method: "POST",
           headers: storageHeaders(serviceRoleKey, { "Content-Type": "application/json" }),
@@ -67,6 +75,7 @@ async function ensurePublicBucket(baseUrl, serviceRoleKey) {
         if (response.status === 409) {
           response = await fetch(bucketUrl, { headers });
         }
+        bucket = response.ok ? await response.json().catch(() => ({})) : null;
       }
 
       if (!response.ok) {
@@ -74,7 +83,7 @@ async function ensurePublicBucket(baseUrl, serviceRoleKey) {
         throw new Error(`Could not prepare Supabase bucket (${response.status}): ${detail.slice(0, 300)}`);
       }
 
-      const bucket = await response.json().catch(() => ({}));
+      bucket ??= await response.json().catch(() => ({}));
       if (bucket.public !== true) {
         const update = await fetch(bucketUrl, {
           method: "PUT",
