@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 
 process.env.JWT_SECRET = "logo-flow-test-secret";
 process.env.CLOUDFLARE_ACCOUNT_ID = "test-account";
@@ -11,7 +11,12 @@ process.env.UPSTASH_REDIS_REST_URL = "";
 process.env.UPSTASH_REDIS_REST_TOKEN = "";
 
 const originalFetch = globalThis.fetch;
+after(() => {
+  globalThis.fetch = originalFetch;
+});
+
 const storedObjects = new Map();
+const users = [];
 let bucketCreated = false;
 let currentLogoPath = "";
 
@@ -29,7 +34,17 @@ globalThis.fetch = async (input, options = {}) => {
   if (url.hostname === "api.cloudflare.com") {
     const { sql, params = [] } = JSON.parse(options.body);
     let results = [];
-    if (sql.includes("SELECT name, whatsapp_number, logo_path")) {
+    let lastRowId = 1;
+    if (sql.includes("SELECT COUNT(*) AS count FROM users")) {
+      results = [{ count: users.length }];
+    } else if (sql.includes("SELECT id, email, password_hash FROM users WHERE email = ?")) {
+      const user = users.find(({ email }) => email === params[0]);
+      results = user ? [user] : [];
+    } else if (sql.startsWith("INSERT INTO users")) {
+      const user = { id: users.length + 1, email: params[0], password_hash: params[1] };
+      users.push(user);
+      lastRowId = user.id;
+    } else if (sql.includes("SELECT name, whatsapp_number, logo_path")) {
       results = [{ name: "Doceria teste", whatsapp_number: "", logo_path: currentLogoPath }];
     } else if (sql.includes("SELECT logo_path")) {
       results = [{ logo_path: currentLogoPath }];
@@ -38,7 +53,7 @@ globalThis.fetch = async (input, options = {}) => {
     }
     return jsonResponse({
       success: true,
-      result: [{ success: true, results, meta: { changes: 1 } }]
+      result: [{ success: true, results, meta: { changes: 1, last_row_id: lastRowId } }]
     });
   }
 
@@ -95,10 +110,7 @@ const [{ default: app }, { default: jwt }, storage] = await Promise.all([
 test("logo upload is admin-only, stored, published, replaceable, and uncached", async (t) => {
   const server = app.listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    server.close();
-  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
 
   const address = server.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -177,4 +189,58 @@ test("image validation accepts supported image signatures and rejects unsafe SVG
     () => storage.parseImageDataUrl(`data:image/svg+xml;base64,${unsafeSvg.toString("base64")}`),
     /conteúdo do arquivo/
   );
+});
+
+test("auth routes return JSON and preserve setup, login, JWT cookie, and logout flow", async (t) => {
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const healthResponse = await fetch(`${baseUrl}/api/health`);
+  assert.equal(healthResponse.status, 200);
+  assert.deepEqual(await healthResponse.json(), { status: "ok" });
+
+  const initialStatusResponse = await fetch(`${baseUrl}/api/auth/status`);
+  assert.equal(initialStatusResponse.status, 200);
+  assert.deepEqual(await initialStatusResponse.json(), { needsSetup: true, authenticated: false });
+
+  const credentials = { email: "admin@example.test", password: "a-secure-test-password" };
+  const setupResponse = await fetch(`${baseUrl}/api/auth/setup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(credentials)
+  });
+  assert.equal(setupResponse.status, 201);
+  const setupCookie = setupResponse.headers.get("set-cookie");
+  assert.match(setupCookie, /admin_session=/);
+  assert.match(setupCookie, /HttpOnly/i);
+  assert.match(setupCookie, /SameSite=Lax/i);
+  const setupSession = setupCookie.split(";")[0];
+
+  const authenticatedStatus = await fetch(`${baseUrl}/api/auth/status`, {
+    headers: { Cookie: setupSession }
+  });
+  assert.deepEqual(await authenticatedStatus.json(), { needsSetup: false, authenticated: true });
+
+  const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(credentials)
+  });
+  assert.equal(loginResponse.status, 200);
+  const loginCookie = loginResponse.headers.get("set-cookie");
+  assert.match(loginCookie, /admin_session=/);
+  const loginSession = loginCookie.split(";")[0];
+
+  const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: loginSession },
+    body: "{}"
+  });
+  assert.equal(logoutResponse.status, 204);
+  assert.match(logoutResponse.headers.get("set-cookie"), /Expires=Thu, 01 Jan 1970/i);
+
+  const loggedOutStatus = await fetch(`${baseUrl}/api/auth/status`);
+  assert.deepEqual(await loggedOutStatus.json(), { needsSetup: false, authenticated: false });
 });

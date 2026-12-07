@@ -1,4 +1,5 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
       "source": "/admin",
@@ -7,6 +8,10 @@
     {
       "source": "/health",
       "destination": "/api/health"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/[...path]?__vercel_api_path=:path*"
     }
   ],
   "functions": {
