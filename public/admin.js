@@ -22,6 +22,12 @@ async function api(url, options = {}) {
 
 async function initialize() {
   try {
+    const publicConfig = await api("/api/config");
+    applySiteLogo(publicConfig.logo_url);
+    document.querySelectorAll("[data-site-name]").forEach((element) => {
+      element.textContent = publicConfig.name;
+    });
+
     const status = await api("/api/auth/status");
     if (status.authenticated) {
       showPanel();
@@ -49,11 +55,44 @@ function showPanel() {
   loadSales();
 }
 
+function applySiteLogo(url) {
+  document.querySelectorAll("[data-site-logo]").forEach((image) => {
+    const fallback = image.parentElement.querySelector(".brand-mark");
+    image.hidden = !url;
+    if (url) image.src = url;
+    else image.removeAttribute("src");
+    if (fallback) fallback.hidden = Boolean(url);
+    image.onerror = () => {
+      image.hidden = true;
+      if (fallback) fallback.hidden = false;
+    };
+  });
+}
+
+function renderCurrentLogo(url) {
+  const image = document.querySelector("#logoCurrentPreview");
+  const fallback = document.querySelector("#logoCurrentFallback");
+  currentLogoUrl = url || "";
+  logoSelectionName.textContent = selectedLogo
+    ? selectedLogo.name
+    : currentLogoUrl ? "Logo atual" : "Nenhuma logo cadastrada";
+  image.hidden = !url;
+  fallback.hidden = Boolean(url);
+  if (url) image.src = url;
+  else image.removeAttribute("src");
+  image.onerror = () => {
+    image.hidden = true;
+    fallback.hidden = false;
+  };
+}
+
 async function loadConfig() {
   try {
     const config = await api("/api/admin/config");
     document.querySelector("#siteName").value = config.name;
     document.querySelector("#whatsappNumber").value = config.whatsapp_number;
+    renderCurrentLogo(config.logo_url);
+    applySiteLogo(config.logo_url);
     document.title = `${config.name} - Painel`;
     document.querySelectorAll("[data-site-name]").forEach((element) => {
       element.textContent = config.name;
@@ -62,6 +101,142 @@ async function loadConfig() {
     document.querySelector("#configMessage").textContent = error.message;
   }
 }
+
+const logoFile = document.querySelector("#logoFile");
+const logoPreview = document.querySelector("#logoPreview");
+const logoMessage = document.querySelector("#logoMessage");
+const logoProgress = document.querySelector("#logoProgress");
+const saveLogoButton = document.querySelector("#saveLogoButton");
+const cancelLogoButton = document.querySelector("#cancelLogoButton");
+const logoSelectionName = document.querySelector("#logoSelectionName");
+let selectedLogo = null;
+let selectedLogoMimeType = "";
+let logoPreviewUrl = "";
+let currentLogoUrl = "";
+
+function resetLogoSelection() {
+  selectedLogo = null;
+  selectedLogoMimeType = "";
+  logoFile.value = "";
+  saveLogoButton.disabled = true;
+  cancelLogoButton.disabled = true;
+  logoPreview.hidden = true;
+  logoPreview.removeAttribute("src");
+  if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+  logoPreviewUrl = "";
+  logoSelectionName.textContent = currentLogoUrl ? "Logo atual" : "Nenhuma logo cadastrada";
+  renderCurrentLogo(currentLogoUrl);
+}
+
+document.querySelector("#changeLogoButton").addEventListener("click", () => logoFile.click());
+
+logoFile.addEventListener("change", () => {
+  const file = logoFile.files[0];
+  if (!file) return;
+
+  const extension = file.name.split(".").pop().toLowerCase();
+  const mimeTypeByExtension = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+    svg: "image/svg+xml"
+  };
+  const mimeType = file.type || mimeTypeByExtension[extension];
+  if (!mimeTypeByExtension[extension] || mimeType !== mimeTypeByExtension[extension]) {
+    logoMessage.textContent = "Selecione uma imagem PNG, JPG, JPEG, WEBP ou SVG válida.";
+    resetLogoSelection();
+    return;
+  }
+  if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+    logoMessage.textContent = "A imagem deve ter no máximo 5 MB.";
+    resetLogoSelection();
+    return;
+  }
+
+  logoMessage.textContent = "";
+  logoProgress.hidden = true;
+  logoProgress.value = 0;
+  selectedLogo = file;
+  selectedLogoMimeType = mimeType;
+  logoSelectionName.textContent = file.name;
+  document.querySelector("#logoCurrentPreview").hidden = true;
+  document.querySelector("#logoCurrentFallback").hidden = true;
+  saveLogoButton.disabled = false;
+  cancelLogoButton.disabled = false;
+  if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+  logoPreviewUrl = URL.createObjectURL(file);
+  logoPreview.src = logoPreviewUrl;
+  logoPreview.hidden = false;
+});
+
+cancelLogoButton.addEventListener("click", () => {
+  resetLogoSelection();
+  logoMessage.textContent = "";
+  logoProgress.hidden = true;
+  logoProgress.value = 0;
+});
+
+function uploadFileWithProgress(file, uploadUrl, onProgress = (value) => {
+  logoProgress.value = value;
+}, mimeType = file.type) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", uploadUrl);
+    request.setRequestHeader("Content-Type", mimeType);
+    request.timeout = 120000;
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+    });
+    request.addEventListener("load", () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+      } else {
+        reject(new Error(`O Supabase recusou o envio da imagem (HTTP ${request.status}).`));
+      }
+    });
+    request.addEventListener("error", () => reject(new Error("Não foi possível conectar ao Supabase Storage.")));
+    request.addEventListener("timeout", () => reject(new Error("O envio da imagem excedeu o tempo limite.")));
+    request.send(file);
+  });
+}
+
+saveLogoButton.addEventListener("click", async () => {
+  if (!selectedLogo) return;
+  const file = selectedLogo;
+  logoMessage.textContent = "";
+  logoProgress.hidden = false;
+  logoProgress.value = 0;
+  saveLogoButton.disabled = true;
+  cancelLogoButton.disabled = true;
+  document.querySelector("#changeLogoButton").disabled = true;
+
+  try {
+    logoMessage.textContent = "Preparando o envio...";
+    const upload = await api("/api/admin/logo/upload-url", {
+      method: "POST",
+      body: JSON.stringify({ fileName: file.name, mimeType: selectedLogoMimeType, size: file.size })
+    });
+    logoMessage.textContent = "Enviando logo...";
+    await uploadFileWithProgress(file, upload.uploadUrl, undefined, selectedLogoMimeType);
+    logoProgress.value = 100;
+
+    const result = await api("/api/admin/logo", {
+      method: "POST",
+      body: JSON.stringify({ path: upload.path })
+    });
+    renderCurrentLogo(result.logo_url);
+    applySiteLogo(result.logo_url);
+    resetLogoSelection();
+    logoMessage.textContent = "Logo atualizada com sucesso.";
+  } catch (error) {
+    logoMessage.textContent = error.message;
+    saveLogoButton.disabled = !selectedLogo;
+    cancelLogoButton.disabled = !selectedLogo;
+  } finally {
+    document.querySelector("#changeLogoButton").disabled = false;
+  }
+});
 
 document.querySelector("#configForm").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -236,15 +411,6 @@ document.querySelector("#newProductButton").addEventListener("click", () => {
   dialog.showModal();
 });
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Não foi possível ler a imagem"));
-    reader.readAsDataURL(file);
-  });
-}
-
 document.querySelector("#productPhotoFile").addEventListener("change", (event) => {
   const file = event.target.files[0];
   const error = document.querySelector("#productError");
@@ -282,10 +448,12 @@ productForm.addEventListener("submit", async (event) => {
     let photoUrl = document.querySelector("#productPhotoUrl").value;
 
     if (photoFile) {
-      const dataUrl = await fileToBase64(photoFile);
-      const upload = await api("/api/admin/product-upload", {
+      const upload = await api("/api/admin/product-upload-url", {
         method: "POST",
-        body: JSON.stringify({ fileName: photoFile.name, dataUrl })
+        body: JSON.stringify({ fileName: photoFile.name, mimeType: photoFile.type, size: photoFile.size })
+      });
+      await uploadFileWithProgress(photoFile, upload.uploadUrl, (progress) => {
+        submitButton.textContent = `Enviando foto ${progress}%...`;
       });
       photoUrl = upload.url;
     }

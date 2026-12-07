@@ -9,7 +9,7 @@
 <body class="admin-body">
   <main id="authView" class="auth-view">
     <section class="auth-card">
-      <a class="brand" href="/"><span class="brand-mark">D</span><span data-site-name>Doceria</span></a>
+      <a class="brand" href="/"><span class="brand-mark">D</span><img class="brand-logo" data-site-logo alt="" hidden><span data-site-name>Doceria</span></a>
       <div class="auth-heading">
         <p class="eyebrow" id="authEyebrow">Painel administrativo</p>
         <h1 id="authTitle">Entrar</h1>
@@ -25,7 +25,7 @@
 
   <main id="panelView" class="panel" hidden>
     <aside class="sidebar">
-      <a class="brand" href="/"><span class="brand-mark">D</span><span data-site-name>Doceria</span></a>
+      <a class="brand" href="/"><span class="brand-mark">D</span><img class="brand-logo" data-site-logo alt="" hidden><span data-site-name>Doceria</span></a>
       <nav class="sidebar-actions">
         <a class="sidebar-link" href="/">Página inicial</a>
         <button id="logoutButton" class="text-button">Sair</button>
@@ -48,6 +48,34 @@
             <button class="primary-button" type="submit">Salvar configurações</button>
           </div>
         </form>
+
+        <div class="logo-settings" aria-labelledby="logoHeading">
+          <div class="logo-settings-heading">
+            <div>
+              <p class="eyebrow">Identidade visual</p>
+              <h3 id="logoHeading">Logo da loja</h3>
+            </div>
+            <p class="logo-description">PNG, JPG, WEBP ou SVG · até 5 MB</p>
+          </div>
+          <div class="logo-editor">
+            <div class="logo-preview-stage">
+              <span id="logoCurrentFallback" class="logo-placeholder">Sem logo</span>
+              <img id="logoCurrentPreview" alt="Logo atualmente utilizada" hidden>
+              <img id="logoPreview" class="logo-preview" alt="Pré-visualização da nova logo" hidden>
+            </div>
+            <div class="logo-controls">
+              <p id="logoSelectionName" class="logo-selection-name">Logo atual</p>
+              <input id="logoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+              <div class="logo-actions">
+                <button id="changeLogoButton" class="row-action-button" type="button">Alterar logo</button>
+                <button id="saveLogoButton" class="primary-button" type="button" disabled>Salvar</button>
+                <button id="cancelLogoButton" class="row-action-button" type="button" disabled>Cancelar</button>
+              </div>
+              <progress id="logoProgress" max="100" value="0" hidden></progress>
+              <p id="logoMessage" class="form-error" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="sales-section" aria-labelledby="salesHeading">

@@ -13,6 +13,12 @@ const app = express();
 const port = Number(process.env.PORT) || 3000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.join(__dirname, "..", "public");
+let supabaseOrigin = "";
+try {
+  supabaseOrigin = new URL(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+} catch {
+  // Supabase is optional until an image is configured or uploaded.
+}
 
 app.disable("x-powered-by");
 app.use((request, response, next) => {
@@ -21,7 +27,7 @@ app.use((request, response, next) => {
   response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-  response.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://*.supabase.co blob: data:; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'");
+  response.setHeader("Content-Security-Policy", `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' https://*.supabase.co ${supabaseOrigin} blob: data:; script-src 'self'; style-src 'self'; connect-src 'self' ${supabaseOrigin}; font-src 'self'`);
 
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && request.path.startsWith("/api/")) {
     const origin = request.headers.origin;

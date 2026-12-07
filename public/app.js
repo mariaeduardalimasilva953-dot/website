@@ -23,6 +23,20 @@ function formatPrice(price) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(price);
 }
 
+function applySiteLogo(url) {
+  document.querySelectorAll("[data-site-logo]").forEach((image) => {
+    const fallback = image.parentElement.querySelector(".brand-mark");
+    image.hidden = !url;
+    if (url) image.src = url;
+    else image.removeAttribute("src");
+    if (fallback) fallback.hidden = Boolean(url);
+    image.onerror = () => {
+      image.hidden = true;
+      if (fallback) fallback.hidden = false;
+    };
+  });
+}
+
 async function loadCatalog() {
   const [configResponse, productsResponse] = await Promise.all([
     fetch("/api/config"),
@@ -31,7 +45,7 @@ async function loadCatalog() {
 
   if (!configResponse.ok || !productsResponse.ok) throw new Error("Falha ao carregar catálogo");
 
-  const { name: siteName, whatsapp_number: configuredWhatsapp } = await configResponse.json();
+  const { name: siteName, whatsapp_number: configuredWhatsapp, logo_url: logoUrl } = await configResponse.json();
   const products = await productsResponse.json();
   catalogProducts = products;
   const whatsappDigits = (configuredWhatsapp || "").replace(/\D/g, "");
@@ -44,6 +58,7 @@ async function loadCatalog() {
   document.querySelectorAll("[data-site-name]").forEach((element) => {
     element.textContent = siteName;
   });
+  applySiteLogo(logoUrl);
 
   count.textContent = `${products.length} ${products.length === 1 ? "produto" : "produtos"}`;
 

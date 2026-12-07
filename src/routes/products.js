@@ -1,6 +1,12 @@
 import { Router } from "express";
-import { randomUUID } from "node:crypto";
 import { all, first, run } from "../db/db.js";
+import {
+  ImageValidationError,
+  SupabaseStorageError,
+  createSignedUpload,
+  publicObjectUrl,
+  uploadImageData
+} from "../storage/supabase.js";
 import {
   getCached,
   setCached,
@@ -11,6 +17,7 @@ import {
 } from "./cache.js";
 
 export const productsRouter = Router();
+const productImageTypes = ["image/png", "image/jpeg", "image/webp"];
 
 function validateProductPayload(body) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -44,67 +51,34 @@ function supabaseUrlForValidation() {
   }
 }
 
-productsRouter.post("/api/admin/product-upload", requireAdmin, async (request, response, next) => {
+productsRouter.post("/api/admin/product-upload-url", requireAdmin, async (request, response, next) => {
   try {
-    const { fileName, dataUrl } = request.body;
-    const match = /^data:(image\/png|image\/jpeg|image\/webp);base64,(.+)$/.exec(dataUrl || "");
-
-    if (!match) return response.status(400).json({ error: "Formato de imagem inválido" });
-
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_ANON_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseKey) {
-      return response.status(500).json({ error: "Configuração do Supabase não encontrada" });
-    }
-
-    const extension = match[1].split("/")[1].replace("jpeg", "jpg");
-    const safeName = (fileName || "produto")
-      .replace(/[^a-zA-Z0-9.-]/g, "-")
-      .replace(/\.[^.]+$/, "")
-      .toLowerCase();
-    const objectName = `${Date.now()}-${randomUUID()}-${safeName}.${extension}`;
-    const buffer = Buffer.from(match[2], "base64");
-
-    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-    const isJpeg = buffer.length >= 3 && buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
-    const isWebp = buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
-    if ((match[1] === "image/png" && !isPng) || (match[1] === "image/jpeg" && !isJpeg) || (match[1] === "image/webp" && !isWebp)) {
-      return response.status(400).json({ error: "O conteúdo do arquivo não corresponde à imagem informada" });
-    }
-
-    if (buffer.length > 5 * 1024 * 1024) {
-      return response.status(400).json({ error: "A imagem deve ter no máximo 5 MB" });
-    }
-
-    const uploadResponse = await fetch(`${supabaseUrl}/storage/v1/object/product-images/${objectName}`, {
-      method: "POST",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        "Content-Type": match[1],
-        "x-upsert": "true"
-      },
-      body: buffer
+    const { fileName, mimeType, size } = request.body || {};
+    const upload = await createSignedUpload(fileName, mimeType, size, {
+      bucket: "product-images",
+      prefix: "products/",
+      allowedMimeTypes: productImageTypes
     });
-
-    if (!uploadResponse.ok) {
-      const details = await uploadResponse.text();
-      console.error("Supabase upload failed:", details);
-      if (uploadResponse.status === 403) {
-        return response.status(502).json({
-          error: "Envio bloqueado pelo Supabase. Configure uma chave de serviço válida"
-        });
-      }
-      return response.status(502).json({ error: "Não foi possível enviar a imagem" });
-    }
-
-    response.status(201).json({
-      url: `${supabaseUrl}/storage/v1/object/public/product-images/${objectName}`
+    response.json({
+      ...upload,
+      url: publicObjectUrl(upload.path, "product-images")
     });
   } catch (error) {
+    if (error instanceof ImageValidationError || error instanceof SupabaseStorageError) {
+      return response.status(error.status || 400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+productsRouter.post("/api/admin/product-upload", requireAdmin, async (request, response, next) => {
+  try {
+    const upload = await uploadImageData(request.body?.dataUrl, request.body?.fileName);
+    response.status(201).json({ url: upload.url });
+  } catch (error) {
+    if (error instanceof ImageValidationError || error instanceof SupabaseStorageError) {
+      return response.status(error.status || 400).json({ error: error.message });
+    }
     next(error);
   }
 });

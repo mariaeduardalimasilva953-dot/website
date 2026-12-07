@@ -1,4 +1,4 @@
-import { run } from "./db.js";
+import { first, run } from "./db.js";
 
 export async function migrate() {
   await run(`CREATE TABLE IF NOT EXISTS users (
@@ -22,8 +22,14 @@ export async function migrate() {
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL DEFAULT 'Doceria',
     whatsapp_number TEXT NOT NULL DEFAULT '',
+    logo_path TEXT NOT NULL DEFAULT '',
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
+
+  const configTable = await first("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'configs'");
+  if (!configTable?.sql?.includes("logo_path")) {
+    await run("ALTER TABLE configs ADD COLUMN logo_path TEXT NOT NULL DEFAULT ''");
+  }
 
   await run(
     "INSERT OR IGNORE INTO configs (id, name, whatsapp_number) VALUES (1, ?, ?)",
