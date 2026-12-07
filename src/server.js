@@ -8,6 +8,7 @@ import { attachUser, authRouter } from "./routes/auth.js";
 import { configRouter } from "./routes/config.js";
 import { productsRouter } from "./routes/products.js";
 import { salesRouter } from "./routes/sales.js";
+import { uploadsRouter } from "./routes/uploads.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -18,6 +19,19 @@ try {
   supabaseOrigin = new URL(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
 } catch {
   // Supabase is optional until an image is configured or uploaded.
+}
+
+let migrationPromise;
+
+async function ensureDatabaseInitialized() {
+  if (!migrationPromise) {
+    migrationPromise = migrate().catch((error) => {
+      migrationPromise = null;
+      throw error;
+    });
+  }
+
+  await migrationPromise;
 }
 
 app.disable("x-powered-by");
@@ -52,10 +66,22 @@ app.get(["/health", "/api/health"], (_request, response) => {
   response.json({ status: "ok" });
 });
 
+// Initialize the database once per warm function instance before API routes.
+app.use("/api", async (_request, _response, next) => {
+  try {
+    await ensureDatabaseInitialized();
+    next();
+  } catch (error) {
+    console.error("Database initialization failed:", error);
+    next(error);
+  }
+});
+
 app.use(authRouter);
 app.use(configRouter);
 app.use(productsRouter);
 app.use(salesRouter);
+app.use(uploadsRouter);
 
 app.get("/admin", (_request, response) => {
   response.sendFile(path.join(publicDirectory, "admin.html"));
